@@ -177,7 +177,13 @@ textarea:focus,select:focus{outline:3px solid rgba(255,79,134,.3)}
 .x{width:30px;height:30px;border-radius:50%;border:0;background:rgba(46,24,32,.07);color:var(--tx2);cursor:pointer;font-size:15px;flex:none}
 .star{width:30px;height:30px;border-radius:50%;border:0;background:rgba(46,24,32,.07);color:var(--tx3);cursor:pointer;font-size:16px;flex:none;transition:transform .3s var(--spring),color .2s}
 .star.on{color:var(--rose);background:rgba(255,79,134,.12)}.star:active{transform:scale(.85)}
-.quick{margin:14px 0 6px}
+.quick{margin:14px 0 10px}
+.qtog{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:50px;padding:0 16px;border-radius:16px;border:.5px solid var(--edge);background:rgba(255,255,255,.75);font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;transition:transform .3s var(--spring)}
+.qtog small{color:var(--tx2);font-weight:500;margin-left:4px}.qtog svg{width:18px;height:18px;color:var(--tx2);transition:transform var(--spring-d) var(--spring)}
+.qtog:active{transform:scale(.98);transition-duration:.12s}.quick.open .qtog svg{transform:rotate(180deg)}
+.qacc{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--spring-d) var(--spring)}.quick.open .qacc{grid-template-rows:1fr}
+.qin{overflow:hidden;min-height:0}.qin>:first-child{margin-top:10px}
+.qin{opacity:0;transition:opacity .25s ease}.quick.open .qin{opacity:1}
 .qh{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;color:var(--tx2);margin:0 4px 8px}
 .quick input{width:100%;border:.5px solid var(--edge);background:rgba(255,255,255,.7);border-radius:14px;padding:10px 14px;font-size:16px;color:var(--ink);min-height:44px;margin-bottom:10px}
 .quick input:focus{outline:3px solid rgba(255,79,134,.3)}
@@ -286,7 +292,7 @@ textarea:focus,select:focus{outline:3px solid rgba(255,79,134,.3)}
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
   <div class="grab"></div>
   <div class="shd"><button class="lk dim" id="cancel">Cancel</button><h2 id="shT">Add Food</h2><button class="lk" id="save">Save</button></div>
-  <div class="quick" style="margin-top:0" id="quick" hidden><div class="qh"><span>My Foods</span><span>tap to add</span></div><input id="qs" type="search" placeholder="Search foods" autocomplete="off"><div class="chips" id="chips"></div></div>
+  <div class="quick" style="margin-top:0" id="quick" hidden><button class="qtog" id="qtog" aria-expanded="false" aria-controls="qbody"><span>My Foods <small id="qcount"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="qacc" id="qbody"><div class="qin"><input id="qs" type="search" placeholder="Search foods" autocomplete="off"><div class="chips" id="chips"></div></div></div></div>
   <div class="photo" id="photo" hidden><img id="pv" alt="Food photo"><div class="scan"></div><span class="tag" id="ptag">Analyzing…</span></div>
   <textarea id="hint" rows="1" placeholder="Notes (optional), e.g. nasi ½ porsi"></textarea>
   <div class="acts" style="margin:10px 0 0;grid-template-columns:1fr 1fr">
@@ -434,7 +440,7 @@ function quickFoods(q){
   return q?all.slice(0,30):[...fav,...freq.slice(0,12)];
 }
 function renderQuick(){
-  const list=quickFoods($('#qs').value);
+  const list=quickFoods($('#qs').value),n=Object.keys(foods).length;$('#qcount').textContent=n?'('+n+' saved)':'';
   $('#chips').innerHTML=list.length?list.map((f,i)=>`<button class="fc${f._r?'':' fav'}" data-q="${i}">${f._r?'':'★ '}${esc(f.name)} <small>${fmt(num(f.kcal))} kcal</small></button>`).join('')
     :`<p class="qe">${$('#qs').value?'No match.':'Nothing here yet. Tap ☆ on an item to save it to My Foods, or foods you log will show up here.'}</p>`;
 }
@@ -451,7 +457,7 @@ function openSheet(m,init){
   $('#hint').value='';status('');$('#shT').textContent=m?'Edit Food':'Add Food';
   const dl=$('#del');dl.hidden=!m;dl.classList.remove('arm');dl.textContent='Delete Food';clearTimeout(delT);
   $('#mtype').innerHTML=TYPES.map(t=>`<option${t===draft.type?' selected':''}>${t}</option>`).join('');
-  $('#qs').value='';$('#quick').hidden=!!m||!!draft.thumb;renderQuick();
+  $('#qs').value='';$('#quick').hidden=!!m||!!draft.thumb;$('#quick').classList.remove('open');$('#qtog').setAttribute('aria-expanded','false');renderQuick();
   setPreview(draft.thumb);const sh=$('#sheet');sh.classList.add('noanim');renderItems();sh.scrollTop=0;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{$('#ov').classList.add('on');sh.classList.add('on');setTimeout(()=>sh.classList.remove('noanim'),700)}));
 }
@@ -518,8 +524,9 @@ async function saveDraft(){
 
 /* ---------- events ---------- */
 $('#cam').addEventListener('change',onPhoto);$('#cam2').addEventListener('change',onPhoto);
-$('#manual').addEventListener('click',()=>openSheet(null,quickFoods('').length?[]:[blank()]));
+$('#manual').addEventListener('click',()=>openSheet(null,[blank()]));
 $('#qs').addEventListener('input',renderQuick);
+$('#qtog').addEventListener('click',()=>{const q=$('#quick'),o=!q.classList.contains('open');q.classList.toggle('open',o);$('#qtog').setAttribute('aria-expanded',o)});
 $('#chips').addEventListener('click',e=>{const c=e.target.closest('[data-q]');if(!c||!draft)return;const f=quickFoods($('#qs').value)[+c.dataset.q];if(!f)return;
   draft.items=draft.items.filter(i=>i.name.trim()||num(i.kcal));draft.items.push({name:f.name,portion:f.portion||'',kcal:num(f.kcal),protein:num(f.protein),carbs:num(f.carbs),fat:num(f.fat)});
   renderItems();c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');status('')});
